@@ -1,0 +1,158 @@
+Step 1.
+Directory Name: plate-recognition-ai
+
+Step 2.
+Folder Structure:
+    plate-recognition-ai/
+        │
+        ├── data/
+        │   ├── images/
+        │   │   ├── train/
+        │   │   └── val/
+        │   └── labels/
+        │       ├── train/
+        │       └── val/
+        │
+        ├── models/
+        │   └── yolov8n_plate.pt   # will appear after training
+        │
+        ├── scripts/
+        │   ├── train.py
+        │   ├── detect.py
+        │   └── capture_data.py
+        │
+        ├── runs/                  # YOLO auto-creates this for results
+        └── data.yaml
+
+****************************
+To create the folder structure above in one command run this:
+*-> mkdir -p data/images/train data/images/val data/labels/train data/labels/val models scripts runs
+*-> touch data.yaml
+****************************
+
+Step 3: Install Dependencies
+    pip install ultralytics opencv-python pillow matplotlib
+    pip install labelImg jupyterlab
+
+Step 4: Prepare Training data
+    * Collect a few car images (with visible license plates).
+    * Use LabelImg to annotate them:
+
+    In terminal run: labelImg
+
+When it opens:
+    * Open the folder containing your car images.
+    * Choose YOLO format (bottom-right dropdown).
+    * For each license plate, create one bounding box and name it license_plate.
+    * Save annotations inside data/labels/train.
+    * You can start small — even 10–20 images will let you test your training pipeline.
+
+    Step 5 — Create data.yaml
+        train: data/images/train
+        val: data/images/val
+
+        nc: 1
+        names: ['license_plate']
+
+    Step 6: Create Training Script
+        from ultralytics import YOLO
+
+        # Load a base YOLOv8 model
+        model = YOLO('yolov8n.pt')
+
+        # Train it on your dataset
+        model.train(
+            data='data.yaml',
+            epochs=50,
+            imgsz=640,
+            batch=8,
+            name='plate_detector',
+        )
+
+Then run the script with:
+    * python scripts/train.py
+    [Note: This will download YOLOv8n, start training, and save results to: runs/detect/plate_detector/]
+
+Step 7: Create Detection Script
+    After training finishes, create this file: scripts/detect.py
+    And run this command: python scripts/detect.py
+    [Note: Your Mac’s webcam should open, and YOLO will try to detect license plates in real-time.]
+
+*****************************************************************
+Adding Database Logging and OCR to read the plate number
+    Part 1: create a small SQLite DB file and log:
+
+         - timestamp
+         - detected plate text (after OCR)
+         - confidence
+         - saved cropped plate image path
+
+    STEP A — Install SQLite library (already included)
+    Python already has SQLite built-in (sqlite3), so no installation needed.
+
+    STEP B — Create a database setup script
+    Create file:
+        - scripts/setup_db.py
+
+    import sqlite3
+
+    conn = sqlite3.connect("plates.db")
+    cursor = conn.cursor()
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS plates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        plate_text TEXT,
+        confidence REAL,
+        image_path TEXT,
+        timestamp TEXT
+    )
+    """)
+
+    conn.commit()
+    conn.close()
+
+    print("Database and table created successfully.")
+
+    ******************************************
+    And then run once: python scripts/setup_db.py
+    ******************************************
+    This should create: plates.db in the project root.
+
+    PART 2: Add OCR (Plate Text Recognition)
+    You have two OCR choices:
+
+        Option 1: EasyOCR (simple, fast, works well)
+        Option 2: Tesseract (traditional, requires separate install)
+
+        We will use EasyOCR because it’s easiest and works well with license plates.
+
+
+    STEP A — Install EasyOCR
+        * pip install easyocr
+
+PART 3 — Full Real-Time Detection + OCR + Database Logging
+
+    Create file: scripts/detect_and_log.py
+
+
+
+    RUN THE FULL PIPELINE: python scripts/detect_and_log.py
+
+    You will now get:
+
+        - Real-time plate detection
+        - Automatic OCR
+        - Cropped plate saved into /detected_plates/
+        - Database records inserted into plates.db
+        - Text shown on the video feed
+
+
+    NEXT FEATURES TO ADD
+
+    Store full car image
+    Add car color detection
+    Add car brand detection (Toyota, Honda, etc.)
+    Build a dashboard to list all detected vehicles
+    Add REST API to query detection history
+
